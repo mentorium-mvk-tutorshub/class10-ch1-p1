@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timed Chemistry Assessment with Review</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; color: #333; display: flex; justify-content: center; padding: 20px; line-height: 1.6; }
+        .quiz-container { background: white; width: 100%; max-width: 850px; padding: 40px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); position: relative; }
+        
+        .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        #timer { font-size: 20px; font-weight: bold; color: #d32f2f; background: #ffebee; padding: 8px 15px; border-radius: 8px; border: 1px solid #ffcdd2; }
+        
+        .progress-bar { height: 8px; background: #eee; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+        #progress-fill { height: 100%; background: #2196F3; width: 0%; transition: 0.4s; }
+        
+        .question-page { display: none; }
+        .active { display: block; }
+        .options { margin-top: 25px; }
+        .option-btn { display: block; width: 100%; text-align: left; padding: 15px; margin-bottom: 12px; border: 2px solid #e0e0e0; border-radius: 8px; background: #fff; cursor: pointer; transition: all 0.2s; font-size: 16px; }
+        .option-btn:hover { border-color: #2196F3; background: #f1f8ff; }
+        .selected { border-color: #2196F3; background: #e3f2fd; font-weight: bold; }
+        
+        .solution-box { display: none; margin-top: 20px; padding: 20px; border-radius: 8px; border-left: 6px solid; font-size: 15px; }
+        .correct-sol { background: #e8f5e9; border-color: #4caf50; color: #1b5e20; }
+        .wrong-sol { background: #ffebee; border-color: #f44336; color: #b71c1c; }
+        
+        .nav-buttons { margin-top: 40px; display: flex; justify-content: space-between; border-top: 1px solid #eee; padding-top: 20px;}
+        button.nav-btn { padding: 12px 30px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 16px; transition: 0.3s; }
+        .prev-btn { background: #757575; color: white; }
+        .next-btn { background: #2196F3; color: white; }
+        .check-btn { background: #ff9800; color: white; }
+        .submit-btn { background: #4caf50; color: white; }
+
+        /* Results Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background-color: #f8f9fa; }
+        
+        /* Review Section */
+        #review-section { display: none; margin-top: 30px; border-top: 2px solid #2196F3; padding-top: 20px; }
+        .review-item { margin-bottom: 30px; padding: 20px; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+        .status-badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: bold; margin-bottom: 10px; }
+        sub { vertical-align: sub; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <div class="quiz-header" id="header-area">
+        <h2 style="margin:0; color:#2196F3;">Chemistry Board Prep</h2>
+        <div id="timer">Time Left: 20:00</div>
+    </div>
+    
+    <div class="progress-bar" id="p-bar"><div id="progress-fill"></div></div>
+    
+    <div id="quiz-flow"></div>
+
+    <div id="results-page" style="display:none;">
+        <h2 style="color: #2196F3; text-align: center;">Test Summary</h2>
+        <div style="font-size: 40px; font-weight: bold; text-align: center; color: #4caf50;" id="score-val">0/15</div>
+        
+        <h3>Question-wise Time Analysis</h3>
+        <table id="time-analysis-table">
+            <thead>
+                <tr><th>Q. No</th><th>Result</th><th>Time Spent</th></tr>
+            </thead>
+            <tbody id="analysis-body"></tbody>
+        </table>
+        
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 30px;">
+            <button onclick="showReview()" class="nav-btn check-btn">Review All Answers</button>
+            <button onclick="location.reload()" class="nav-btn next-btn">Restart Test</button>
+        </div>
+
+        <div id="review-section">
+            <h2 style="color: #2196F3;">Detailed Review</h2>
+            <div id="review-list"></div>
+        </div>
+    </div>
+
+    <div class="nav-buttons" id="nav-controls">
+        <button class="nav-btn prev-btn" id="prevBtn" onclick="changeQuestion(-1)">Previous</button>
+        <button class="nav-btn check-btn" id="checkBtn" onclick="checkAnswer()">Check Answer</button>
+        <button class="nav-btn next-btn" id="nextBtn" onclick="changeQuestion(1)">Next</button>
+        <button class="nav-btn submit-btn" id="submitBtn" onclick="submitQuiz()" style="display:none;">Submit Test</button>
+    </div>
+</div>
+
+<script>
+const quizData = [
+    { q: "1. Electrolysis of water is a decomposition reaction. The mass ratio (M<sub>H</sub> : M<sub>O</sub>) of hydrogen and oxygen gases liberated during electrolysis is:", options: ["8 : 1", "2 : 1", "1 : 2", "1 : 8"], correct: 3, exp: "Molar ratio is 2:1, but Mass ratio is (2x1):(16) = 1:8." },
+    { q: "2. Assertion (A): Decomposition reactions are generally endothermic.<br>Reason (R): Decomposition of organic matter into compost is exothermic.", options: ["Both true, (R) is correct explanation", "Both true, (R) not correct explanation", "(A) true, (R) false", "(A) false, (R) true"], correct: 1, exp: "Composting is a biological decomposition that releases heat." },
+    { q: "3. Observations to justify a chemical change in Zn + Dil. H<sub>2</sub>SO<sub>4</sub>:", options: ["Color change", "Gas evolution & Temp change", "Precipitation", "No change"], correct: 1, exp: "H<sub>2</sub> gas bubbles and temperature rise are observed." },
+    { q: "4. Balanced equation for NaOH + Zn (warmed):", options: ["NaOH + Zn → NaZnO<sub>2</sub> + H<sub>2</sub>O", "2NaOH + Zn → Na<sub>2</sub>ZnO<sub>2</sub> + H<sub>2</sub>", "2NaOH + Zn → NaZnO<sub>2</sub> + H<sub>2</sub>", "2NaOH + Zn → Na<sub>2</sub>ZnO<sub>2</sub> + H<sub>2</sub>O"], correct: 1, exp: "Sodium Zincate and Hydrogen gas are the products." },
+    { q: "5. Decomposition reaction where energy source is light:", options: ["2FeSO<sub>4</sub> decomposition", "Electrolysis of water", "2AgBr → 2Ag + Br<sub>2</sub>", "CaCO<sub>3</sub> decomposition"], correct: 2, exp: "Photolysis of AgBr is used in black and white photography." },
+    { q: "6. MnO<sub>2</sub> + 4HCl → MnCl<sub>2</sub> + 2H<sub>2</sub>O + Cl<sub>2</sub> is redox because:", options: ["MnO<sub>2</sub> oxidized, HCl reduced", "HCl is oxidized", "MnO<sub>2</sub> is reduced", "MnO<sub>2</sub> reduced & HCl oxidized"], correct: 3, exp: "MnO<sub>2</sub> undergoes reduction (loss of O), HCl undergoes oxidation (loss of H)." },
+    { q: "7. Assertion (A): H<sub>2</sub> gas not evolved when Zn reacts with HNO<sub>3</sub>.<br>Reason (R): HNO<sub>3</sub> oxidizes H<sub>2</sub> produced to water.", options: ["Both true, (R) correct explanation", "Both true, (R) not correct", "(A) true, (R) false", "(A) false, (R) true"], correct: 0, exp: "HNO<sub>3</sub> is a strong oxidizing agent." },
+    { q: "8. Type of reaction: CaO + H<sub>2</sub>O → Ca(OH)<sub>2</sub> + Heat", options: ["Decomposition", "Combination", "Displacement", "Redox"], correct: 1, exp: "Exothermic combination reaction." },
+    { q: "9. Reaction showing color change:", options: ["NaOH + HCl", "Fe + CuSO<sub>4</sub> → FeSO<sub>4</sub> + Cu", "CaO + H<sub>2</sub>O", "Zn + H<sub>2</sub>SO<sub>4</sub>"], correct: 1, exp: "Blue solution turns light green." },
+    { q: "10. Substance identity remains unchanged (Physical change):", options: ["Curdling milk", "Crystallisation", "Fermentation", "Digestion"], correct: 1, exp: "Crystallisation does not change chemical composition." },
+    { q: "11. Identify 'x', 'y', 'z' in 2KClO<sub>3</sub>(x) --(y)--> 2KCl(s) + 3O<sub>2</sub>(z):", options: ["gas, cond, gas", "solid, liq, gas", "moles, cond, moles", "state, cond, state"], correct: 3, exp: "Letters denote states of matter and catalyst/heat conditions." },
+    { q: "12. Metal ribbon 'X' (dazzling white flame) forms white ash 'Y':", options: ["Ca/CaO", "Mg/MgO (Combination)", "Al/Al2O3", "Zn/ZnO"], correct: 1, exp: "Classic Magnesium oxidation experiment." },
+    { q: "13. Balanced equation: Quick lime + Water:", options: ["2CaO + H2O → 2CaOH", "CaO + H2O → Ca(OH)2 + Heat", "CaO + H2O → CaOH", "CaO + 3H2O → Ca(OH)3"], correct: 1, exp: "CaO reacts with water to form Slaked Lime." },
+    { q: "14. Reducing agent in 2Na + 2H2O → 2NaOH + H2:", options: ["Na", "H2O", "NaOH", "H2"], correct: 0, exp: "Na loses electrons to become Na<sup>+</sup>." },
+    { q: "15. Assertion: ZnO + C → Zn + CO, ZnO is reduced. Reason: Carbon is reducing agent.", options: ["Both true, (R) correct explanation", "Both true, (R) not correct", "(A) true, (R) false", "(A) false, (R) true"], correct: 0, exp: "Carbon reduces the metal oxide to pure metal." }
+];
+
+let currentQuestion = 0;
+let userAnswers = new Array(quizData.length).fill(null);
+let timeSpent = new Array(quizData.length).fill(0);
+let totalSeconds = 20 * 60;
+let timerInterval, qTimer;
+
+function startTimers() {
+    timerInterval = setInterval(() => {
+        totalSeconds--;
+        let mins = Math.floor(totalSeconds / 60);
+        let secs = totalSeconds % 60;
+        document.getElementById('timer').innerText = `Time Left: ${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        if (totalSeconds <= 0) submitQuiz();
+    }, 1000);
+    qTimer = setInterval(() => { timeSpent[currentQuestion]++; }, 1000);
+}
+
+function initQuiz() {
+    const flow = document.getElementById('quiz-flow');
+    quizData.forEach((data, index) => {
+        const div = document.createElement('div');
+        div.className = `question-page ${index === 0 ? 'active' : ''}`;
+        div.id = `q-page-${index}`;
+        let opts = data.options.map((opt, i) => `<button class="option-btn" id="btn-${index}-${i}" onclick="selectOption(${index}, ${i})">${opt}</button>`).join('');
+        div.innerHTML = `<h3>${data.q}</h3><div class="options">${opts}</div><div id="sol-${index}" class="solution-box"></div>`;
+        flow.appendChild(div);
+    });
+    updateNavButtons();
+    startTimers();
+}
+
+function selectOption(qIdx, optIdx) {
+    userAnswers[qIdx] = optIdx;
+    document.querySelectorAll(`#q-page-${qIdx} .option-btn`).forEach(b => b.classList.remove('selected'));
+    document.getElementById(`btn-${qIdx}-${optIdx}`).classList.add('selected');
+}
+
+function checkAnswer() {
+    const qIdx = currentQuestion;
+    if (userAnswers[qIdx] === null) return alert("Select an answer!");
+    const isCorrect = userAnswers[qIdx] === quizData[qIdx].correct;
+    const solBox = document.getElementById(`sol-${qIdx}`);
+    solBox.style.display = 'block';
+    solBox.className = `solution-box ${isCorrect ? 'correct-sol' : 'wrong-sol'}`;
+    solBox.innerHTML = `<strong>${isCorrect ? 'Correct' : 'Incorrect'}</strong>: ${quizData[qIdx].exp}`;
+}
+
+function changeQuestion(step) {
+    document.getElementById(`q-page-${currentQuestion}`).classList.remove('active');
+    currentQuestion += step;
+    document.getElementById(`q-page-${currentQuestion}`).classList.add('active');
+    updateNavButtons();
+}
+
+function updateNavButtons() {
+    document.getElementById('progress-fill').style.width = ((currentQuestion + 1) / quizData.length * 100) + '%';
+    document.getElementById('prevBtn').style.visibility = currentQuestion === 0 ? 'hidden' : 'visible';
+    document.getElementById('nextBtn').style.display = currentQuestion === quizData.length - 1 ? 'none' : 'inline-block';
+    document.getElementById('submitBtn').style.display = currentQuestion === quizData.length - 1 ? 'inline-block' : 'none';
+}
+
+function submitQuiz() {
+    clearInterval(timerInterval); clearInterval(qTimer);
+    let finalScore = 0;
+    const body = document.getElementById('analysis-body');
+    userAnswers.forEach((ans, i) => {
+        const correct = ans === quizData[i].correct;
+        if (correct) finalScore++;
+        body.innerHTML += `<tr><td>${i+1}</td><td>${correct ? '✅' : '❌'}</td><td>${timeSpent[i]}s</td></tr>`;
+    });
+    document.getElementById('quiz-flow').style.display = 'none';
+    document.getElementById('nav-controls').style.display = 'none';
+    document.getElementById('p-bar').style.display = 'none';
+    document.getElementById('header-area').style.display = 'none';
+    document.getElementById('results-page').style.display = 'block';
+    document.getElementById('score-val').innerText = `${finalScore} / 15`;
+}
+
+function showReview() {
+    document.getElementById('review-section').style.display = 'block';
+    const list = document.getElementById('review-list');
+    list.innerHTML = "";
+    quizData.forEach((data, i) => {
+        const correct = userAnswers[i] === data.correct;
+        list.innerHTML += `
+            <div class="review-item" style="border-left: 10px solid ${correct ? '#4caf50' : '#f44336'}">
+                <div class="status-badge" style="background: ${correct ? '#e8f5e9' : '#ffebee'}; color: ${correct ? '#2e7d32' : '#c62828'}">${correct ? 'CORRECT' : 'INCORRECT'}</div>
+                <p><strong>Q${i+1}:</strong> ${data.q}</p>
+                <p>Your Answer: <span style="color:${correct ? 'green' : 'red'}">${userAnswers[i] !== null ? data.options[userAnswers[i]] : 'No Answer'}</span></p>
+                <p>Correct Answer: <span style="color:green">${data.options[data.correct]}</span></p>
+                <div style="background:#f9f9f9; padding:10px; border-radius:4px; font-size:14px;"><strong>Explanation:</strong> ${data.exp}</div>
+            </div>`;
+    });
+    window.scrollTo({ top: document.getElementById('review-section').offsetTop, behavior: 'smooth' });
+}
+
+initQuiz();
+</script>
+</body>
+</html>
